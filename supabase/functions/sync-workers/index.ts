@@ -157,6 +157,14 @@ function mapWorker(
   };
 }
 
+async function isAdminCaller(supabase: ReturnType<typeof createClient>, req: Request): Promise<boolean> {
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const { data } = await supabase.auth.getUser(jwt);
+  if (!data?.user) return false;
+  const { data: p } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+  return (p as { role?: string } | null)?.role === 'admin';
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!req.headers.get('Authorization')) {
@@ -170,6 +178,13 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
   const probe = new URL(req.url).searchParams.get('probe') === '1';
+  // Diagnostic modes dump D365 worker data, so they need a signed-in admin —
+  // the anon key ships in the web bundle.
+  if ((probe || new URL(req.url).searchParams.get('links') === '1') && !(await isAdminCaller(supabase, req))) {
+    return new Response(JSON.stringify({ error: 'Admin only' }), {
+      status: 403, headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
+  }
 
   try {
     const cfg = await loadD365Config(supabase);
