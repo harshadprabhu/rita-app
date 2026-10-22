@@ -185,27 +185,11 @@ Deno.serve(async (req) => {
     // we can find where state/zone actually lives. Writes nothing. ?probe=1
     // Add &entity=Foo to inspect an entity outside STORE_ENTITIES.
     const url = new URL(req.url);
-    // Diagnostic modes read arbitrary D365 entities (some hold cost/margin data),
-    // so they need a signed-in admin — the anon key ships in the web bundle.
-    if ((url.searchParams.get('list') === '1' || url.searchParams.get('probe') === '1') && !(await isAdminCaller(supabase, req))) {
+    // Probe mode reads arbitrary D365 entities (some hold cost/margin data),
+    // so it needs a signed-in admin — the anon key ships in the web bundle.
+    if (url.searchParams.get('probe') === '1' && !(await isAdminCaller(supabase, req))) {
       return new Response(JSON.stringify({ error: 'Admin only' }), {
         status: 403, headers: { ...CORS, 'Content-Type': 'application/json' },
-      });
-    }
-    // Read-only: list D365 OData entity-set names matching ?match=<regex> from
-    // the service document, to find custom entities by name. Writes nothing.
-    if (url.searchParams.get('list') === '1') {
-      const res = await fetch(`${cfg.resourceUrl}/data/`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      });
-      if (!res.ok) {
-        return new Response(JSON.stringify({ status: res.status }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
-      }
-      const { value } = await res.json() as { value: { name: string }[] };
-      const re = new RegExp(url.searchParams.get('match') || 'onhand', 'i');
-      const names = (value ?? []).map((v) => v.name).filter((n) => re.test(n)).sort();
-      return new Response(JSON.stringify({ total: value?.length ?? 0, matches: names.slice(0, 300) }, null, 2), {
-        headers: { ...CORS, 'Content-Type': 'application/json' },
       });
     }
     if (url.searchParams.get('probe') === '1') {
