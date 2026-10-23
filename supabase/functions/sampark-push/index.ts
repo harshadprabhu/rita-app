@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
     const created = json.request ?? {};
     const reqId = String(created.id ?? '');
     const displayId = String(created.display_id ?? created.id ?? '');
-    if (!reqId) throw new Error(`No request id in response: ${text.slice(0, 300)}`);
+    if (!reqId) throw new Error(`No request id in response: ${attempt.text.slice(0, 300)}`);
 
     await supabase.from('tickets').update({
       sampark_request_id: reqId,

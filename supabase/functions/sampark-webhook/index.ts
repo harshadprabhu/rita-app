@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
     if (!ticket) return new Response(JSON.stringify({ ok: true, ignored: 'no_linked_ticket', requestId }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     const t = ticket as {
       id: string; status: string; lifecycle: string; assignee_id: string | null;
-      requester_id: string | null; ticket_number: string; sampark_technician_name: string | null;
+      requester_id: string | null; ticket_number: string; sampark_display_id: string | null; sampark_technician_name: string | null;
     };
     const ticketId = t.id;
 

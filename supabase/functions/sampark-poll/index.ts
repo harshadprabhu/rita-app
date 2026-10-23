@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
       .in('status', ['open', 'in_progress'])
       .limit(500);
     if (error) throw error;
-    const list = (tickets ?? []) as { id: string; status: string; sampark_request_id: string; requester_id: string | null; ticket_number: string; assignee_id: string | null; sampark_technician_name: string | null }[];
+    const list = (tickets ?? []) as { id: string; status: string; sampark_request_id: string; sampark_display_id: string | null; requester_id: string | null; ticket_number: string; assignee_id: string | null; sampark_technician_name: string | null }[];
     if (!list.length) {
       return new Response(JSON.stringify({ ok: true, polled: 0 }), { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
