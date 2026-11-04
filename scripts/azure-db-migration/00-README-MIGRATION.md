@@ -66,8 +66,12 @@ psql -f 04-verify.sql
 Edit the `<...>` placeholders in `05-post-migration.sql`, then run `psql -f 05-post-migration.sql`. It sets:
 
 - the password for `authenticator`, the login PostgREST uses (keep it in Key Vault);
-- the D365, Entra SSO and Sampark secrets, which the system owners provide through a secure channel. They can
+- the D365 and Entra SSO client secrets, which the system owners provide through a secure channel. They can
   also be entered later in SARWAM → Admin → Integrations.
+
+The `sampark_*` credential columns in `integration_settings` are empty in production too; that is expected.
+Sampark credentials (`SAMPARK_CLIENT_ID`, `SAMPARK_CLIENT_SECRET`, `SAMPARK_REFRESH_TOKEN`) belong in the
+Azure Function App settings, not the database.
 
 Don't keep the filled-in file afterwards.
 
