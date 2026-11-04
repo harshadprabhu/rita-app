@@ -16,7 +16,6 @@
 -- pg_cron jobs and pg_net (-> Azure Functions timer + outbox triggers). See the migration guide.
 -- =====================================================================
 
-\set ON_ERROR_STOP on
 BEGIN;
 
 -- ---------------------------------------------------------------------

@@ -3,7 +3,6 @@
 --   psql "host=<server>.postgres.database.azure.com dbname=sarwam user=<admin> sslmode=require" -f 01-prerequisites.sql
 -- It changes nothing. It stops with a clear message if something must be fixed first.
 
-\set ON_ERROR_STOP on
 
 DO $$
 DECLARE

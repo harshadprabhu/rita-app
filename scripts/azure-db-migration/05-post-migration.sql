@@ -3,7 +3,6 @@
 --   psql "host=<server>.postgres.database.azure.com dbname=sarwam user=<admin> sslmode=require" -f 05-post-migration.sql
 -- Do not commit or email this file after filling it in; it then contains credentials.
 
-\set ON_ERROR_STOP on
 BEGIN;
 
 -- 1. Password for the PostgREST login role (store it in Key Vault; PostgREST uses it in PGRST_DB_URI).

@@ -19,7 +19,12 @@ user accounts, sequences and attachment files. You need no Supabase access. Ever
 
 - PostgreSQL **16 or 17**.
 - Run as the **server admin**, which on Azure is a member of `azure_pg_admin`.
-- `psql`, or Azure Data Studio / pgAdmin, which work too: open each file and run it whole.
+- `psql`, or a query tool such as Azure Data Studio, pgAdmin or DBeaver. In a query tool, open each file,
+  connect to the `sarwam` database and run the **whole file** (not a selection). Messages from `01` appear in
+  the Messages / Output tab. `03-data.sql` is about 4 MB, which is fine for these tools, but the Azure portal's
+  browser query editor may not take it; use `psql` or a desktop tool for that file.
+- If any statement in `02` or `03` fails, the whole file is rolled back. Fix the cause and run the same file
+  again; nothing is left half-loaded.
 - The firewall must allow the machine running the scripts.
 
 ## Steps

@@ -139,7 +139,6 @@ def main():
 -- integration_settings secrets are NULL on purpose; set them with 05-post-migration.sql.
 -- Contains personal data (staff names, emails, phones, tickets). Transfer through an approved channel only.
 
-\\set ON_ERROR_STOP on
 BEGIN;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
