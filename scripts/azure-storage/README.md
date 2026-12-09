@@ -7,7 +7,7 @@ gets short-lived links (SAS) from a small Azure Function, so the storage key nev
 Nothing changes in the database. `ticket_attachments.storage_path` keeps the same format:
 `tickets/<ticketId>/<time>_<file name>`.
 
-There are 5 steps: 2 in Azure and 3 in the code.
+There are 6 steps: Azure settings, one new function, and 4 small app changes.
 
 ---
 
@@ -25,15 +25,25 @@ There are 5 steps: 2 in Azure and 3 in the code.
    | `STORAGE_ACCOUNT_KEY` | Key Vault reference to the storage account key |
    | `POSTGREST_URL` | `https://sarwam-api.greendesert-a6ab0ff1.centralindia.azurecontainerapps.io` |
 
-## Step 2: Add the `storage-sas` function
+## Step 2: Add `storage-sas` to the Functions project
 
-Copy [`storage-sas/index.js`](storage-sas/index.js) into the Function App project and add the two packages from
-[`storage-sas/package.json`](storage-sas/package.json) (`@azure/functions` v4, `@azure/storage-blob` v12). Then deploy.
+It plugs into the existing `EDGE_FUNCTIONS` list, so `edge-http` mounts it at `/functions/v1/storage-sas` and
+`gatewayCheck` enforces sign-in, like every other function. No anonymous access.
 
-- Set `route` in the file to match how your other functions are reached. The app calls them at
-  `.../functions/v1/<name>`, so this one must answer at `.../functions/v1/storage-sas`.
-- It uses the Node v4 programming model (`app.http`). If your project uses `function.json` files (v3 model),
-  keep the handler body and wrap it the v3 way.
+1. Install the package in the Functions project: `npm install @azure/storage-blob`
+2. Copy [`edge/storage-sas.ts`](edge/storage-sas.ts) into the project's `edge/` folder.
+3. Register it in the file that defines `EDGE_FUNCTIONS`, next to `sampark-push`, and **use the same `access`
+   value `sampark-push` uses** (the signed-in-user check):
+
+   ```ts
+   import { storageSasHandler } from './storage-sas';
+   // inside EDGE_FUNCTIONS:
+   'storage-sas': { handler: storageSasHandler, access: /* same as sampark-push */ },
+   ```
+
+   The handler takes a standard web `Request` and returns a `Response`, like the original Supabase functions.
+   If your port's handlers use a different shape, adapt only the first and last lines.
+4. Build and deploy. Check that `storage-sas` appears under the Function App's **Functions**.
 
 What it does:
 
@@ -170,13 +180,48 @@ The grid now fetches all links in one call, and each thumbnail receives its link
 
 ---
 
+## Step 6: Send photos added at ticket creation to Sampark too
+
+Today, photos picked while creating a ticket are saved in SARWAM but **never sent to Sampark**. This gap
+exists in the live app as well. Only photos added later in the ticket chat reach Sampark (through
+`sampark-notes`). Fix in `app/create-ticket.tsx`:
+
+1. Imports:
+
+   ```ts
+   import { addSamparkAttachment } from '../lib/api/samparkComments';
+   import { getMimeType } from '../lib/utils/fileUpload';
+   ```
+
+2. Right after `samparkDisplayId = res.display_id;` add:
+
+   ```ts
+   // Send the photos/files picked during creation to Sampark as well.
+   for (const a of attachments) {
+     try {
+       await addSamparkAttachment(
+         ticketId,
+         { uri: a.uri, name: a.name, type: getMimeType(a.name, a.kind) },
+         profile.display_name ?? null,
+       );
+     } catch (err) {
+       console.warn('[create-ticket] attachment not sent to Sampark:', a.name, err);
+     }
+   }
+   ```
+
+Each file then appears in Sampark as a note with the file attached, the same as photos sent from the chat.
+This only runs when the ticket reached Sampark at creation; if Sampark was down then, the photos stay in SARWAM
+only. It also needs `sampark-push` working (no `invalid_client`).
+
 These snippets were applied to this repo and passed `npm run typecheck`. They were then reverted, because the
 live app still runs on Supabase Storage.
 
 ## Test
 
 1. Create a ticket with a photo. In DevTools → Network you should see `storage-sas` return **200**, then a
-   **PUT** to `njlazsarwamdevstgacc.blob.core.windows.net` return **201**.
+   **PUT** to `njlazsarwamdevstgacc.blob.core.windows.net` return **201**, then `sampark-notes` return **200**.
+   The photo appears on the request in Sampark.
 2. Open the ticket. The photo shows, and the network tab shows a `storage-sas` call and then a GET to blob
    storage with **200**.
 3. Copy the image link, wait over an hour, and open it again. It must fail. That proves links expire.
@@ -191,7 +236,10 @@ live app still runs on Supabase Storage.
 | Upload blocked with a "CORS" error in the console | Step 1.2 not done, or the web address differs |
 | PUT returns 403 `AuthenticationFailed` | Wrong `STORAGE_ACCOUNT_KEY`, or the Function App clock is far out |
 | `storage-sas` returns 500 "storage not configured" | One of the 3 settings in Step 1.3 is missing |
-| `storage-sas` returns 401 | The sign-in token isn't reaching the function, or PostgREST rejects it |
+| `storage-sas` returns 401 "Missing authorization header" | gatewayCheck: the app isn't sending the sign-in token |
+| `storage-sas` returns 401 "sign-in expired" | PostgREST rejects the token. Check it uses the same JWT secret |
+| `storage-sas` returns 404 | Not registered in `EDGE_FUNCTIONS`, or not deployed |
+| Photo in SARWAM but not in Sampark | Step 6 not done, or `sampark-push` failing (`invalid_client`) |
 | `storage-sas` returns 403 on upload | RLS doesn't let this user see that ticket |
 | Image downloads instead of showing | `Content-Type` header missing on the PUT |
 
