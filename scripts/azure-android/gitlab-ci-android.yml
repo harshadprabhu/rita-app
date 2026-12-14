@@ -1,0 +1,53 @@
+# =====================================================================
+# SARWAM (Azure): build a test Android APK on the company GitLab
+# =====================================================================
+# Same steps as .github/workflows/build-android.yml in the SARWAM GitHub repo
+# (expo prebuild + Gradle), rewritten for GitLab CI.
+#
+# How to use: paste the `build-android-apk` job into the project's existing
+# .gitlab-ci.yml (keep the existing security-scan jobs), and add `build` to the
+# `stages:` list. Run it from CI/CD -> Pipelines -> the play button on the job.
+# The APK is under the job's "Job artifacts" -> Download.
+#
+# Needs: a GitLab runner that runs Docker images, about 8 GB of memory, and
+# internet access to npm, Google Maven and Gradle (or the company proxy/mirror).
+# =====================================================================
+
+stages:
+  - test   # already used by the security-scan jobs
+  - build
+
+build-android-apk:
+  stage: build
+  # Node 20 + JDK 17 + Android SDK. Pick the newest tag that supports
+  # React Native 0.81 (see the image's README on Docker Hub).
+  image: reactnativecommunity/react-native-android:latest
+  when: manual          # only runs when someone presses "play"
+  timeout: 90m
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+    # The public app settings (the Azure API / Functions URLs etc.) must be
+    # present at build time, exactly as for the Azure web build. Add them in
+    # Settings -> CI/CD -> Variables with the SAME names the web build uses.
+    # Never add server secrets (storage keys, Sampark secrets) here: anything
+    # in the APK can be read by anyone who has the file.
+  cache:
+    key: "android-$CI_COMMIT_REF_SLUG"
+    paths:
+      - node_modules/
+      - .gradle/
+  script:
+    - node -v && java -version
+    - npm ci
+    - npx expo prebuild --platform android --no-install
+    - cd android
+    # More memory for Gradle; arm64-v8a covers every current Android phone.
+    - printf '\norg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m\nreactNativeArchitectures=arm64-v8a\n' >> gradle.properties
+    - chmod +x ./gradlew
+    - ./gradlew assembleRelease --no-daemon --stacktrace
+    - mv app/build/outputs/apk/release/app-release.apk "$CI_PROJECT_DIR/sarwam-dev.apk"
+  artifacts:
+    name: "sarwam-android-apk"
+    paths:
+      - sarwam-dev.apk
+    expire_in: 14 days
